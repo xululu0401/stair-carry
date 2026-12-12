@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>楼梯上下面那头 — 抬重物走楼梯的上下受力与配平沙盘</title>
+<style>
+  :root {
+    --bg: #f8f7f3;
+    --surface: #ffffff;
+    --surface-2: #f1efe8;
+    --ink: #1e242b;
+    --muted: #5d6770;
+    --line: #ddd8cc;
+    --lower: #c04e2a;
+    --lower-bg: #fceee8;
+    --upper: #235c82;
+    --upper-bg: #e8f1f7;
+    --safe: #1f6d4c;
+    --safe-bg: #e7f5ee;
+    --warn: #9a5d07;
+    --warn-bg: #fdf3df;
+    --danger: #b52626;
+    --danger-bg: #fdecec;
+    --radius: 12px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--sans); font-size: 15px; line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 20px 16px 48px; }
+  header.top {
+    display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+    gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--line); margin-bottom: 16px;
+  }
+  .top h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+  .top .sub { margin: 5px 0 0; color: var(--muted); font-size: 14px; max-width: 680px; }
+  .pill-note {
+    display: inline-block; font-size: 12px; color: var(--upper); background: var(--upper-bg);
+    padding: 4px 10px; border-radius: 999px; font-weight: 600; white-space: nowrap;
+  }
+  .preset-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; align-items: center; }
+  .preset-lbl { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .preset-btn {
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+    border-radius: 999px; padding: 5px 11px; font-size: 12.5px; cursor: pointer;
+    max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .preset-btn:hover { background: var(--upper); color: #fff; border-color: var(--upper); }
+
+  .error-banner {
+    display: none; background: var(--danger-bg); border: 1px solid #e7b3b3; color: var(--danger);
+    border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; font-size: 14px;
+  }
+  .error-banner.show { display: block; }
+  .error-banner ul { margin: 6px 0 0 18px; padding: 0; }
+
+  /* Main Sandbox Split */
+  .sandbox-grid {
+    display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 18px;
+    margin-bottom: 18px; align-items: start;
+  }
+  .card {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 16px 18px;
+  }
+  .card-head {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px; margin-bottom: 12px;
+  }
+  .card-head h2 { margin: 0; font-size: 16px; font-weight: 700; }
+  .card-head .hint { font-size: 12px; color: var(--muted); }
+
+  .verdict-bar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px; padding: 10px 13px; border-radius: 9px; margin-bottom: 12px; font-weight: 700; font-size: 14.5px;
+  }
+  .verdict-bar.safe { background: var(--safe-bg); color: var(--safe); }
+  .verdict-bar.warn { background: var(--warn-bg); color: var(--warn); }
+  .verdict-bar.danger { background: var(--danger-bg); color: var(--danger); }
+  .verdict-bar .angle-chip {
+    font-family: var(--mono); font-size: 12.5px; font-weight: 600;
+    background: rgba(255,255,255,0.75); padding: 2px 8px; border-radius: 999px; color: var(--ink);
+  }
+
+  .svg-frame {
+    background: #fbfaf6; border: 1px solid var(--line); border-radius: 10px;
+    padding: 8px; margin-bottom: 12px;
+  }
+  .svg-frame svg { width: 100%; height: auto; display: block; }
+
+  /* Load Split Tug-of-War */
+  .split-box { margin-bottom: 12px; }
+  .split-labels {
+    display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 5px; gap: 8px;
+  }
+  .split-labels .lbl-l { color: var(--lower); }
+  .split-labels .lbl-u { color: var(--upper); text-align: right; }
+  .split-track {
+    height: 16px; border-radius: 999px; overflow: hidden; display: flex;
+    background: var(--surface-2); border: 1px solid var(--line);
+  }
+  .split-seg-l { background: var(--lower); height: 100%; }
+  .split-seg-u { background: var(--upper); height: 100%; }
+
+  .kpi-row {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;
+  }
+  .kpi-mini {
+    background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px;
+    padding: 9px 10px; min-width: 0;
+  }
+  .kpi-mini .kl { font-size: 11.5px; color: var(--muted); }
+  .kpi-mini .kv { font-family: var(--mono); font-size: 17px; font-weight: 700; margin-top: 2px; word-break: break-word; }
+  .kpi-mini .ks { font-size: 11px; color: var(--muted); margin-top: 2px; word-break: break-word; }
+
+  /* Form inside Right Card */
+  .form-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+  }
+  .field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .field.full { grid-column: 1 / -1; }
+  .field label { font-size: 12px; font-weight: 600; color: var(--ink); }
+  .field input, .field select {
+    width: 100%; min-width: 0; padding: 6px 8px; font-size: 13.5px;
+    border: 1px solid var(--line); border-radius: 7px; background: #fff; color: var(--ink);
+    font-family: var(--mono);
+  }
+  .field select { font-family: var(--sans); }
+  .field .uh { font-size: 11px; color: var(--muted); }
+  .custom-box {
+    display: none; grid-column: 1 / -1; padding: 9px; border-radius: 8px;
+    background: var(--surface-2); border: 1px dashed var(--line);
+  }
+  .custom-box.show { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+
+  /* Middle Grip Cards */
+  .grip-strip {
+    margin-bottom: 18px;
+  }
+  .grip-cards {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px;
+  }
+  .grip-card {
+    border: 1.5px solid var(--line); border-radius: 10px; padding: 12px 14px;
+    background: #fcfbf8; cursor: pointer; text-align: left; width: 100%;
+    transition: border-color .15s, background .15s;
+  }
+  .grip-card:hover { border-color: var(--upper); }
+  .grip-card.active { border-color: var(--upper); background: var(--upper-bg); }
+  .grip-card .gt { font-size: 14px; font-weight: 700; color: var(--ink); margin-bottom: 4px; }
+  .grip-card .gm { font-family: var(--mono); font-size: 13px; color: var(--ink); }
+  .grip-card .gs { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  /* Lower Two Columns */
+  .lower-grid {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 18px;
+    margin-bottom: 18px; align-items: start;
+  }
+  .undo-bar {
+    display: none; background: var(--upper-bg); border: 1px solid #b5cfe0;
+    border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; font-size: 13px;
+    align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .undo-bar.show { display: flex; flex-wrap: wrap; }
+  .sug-list { display: flex; flex-direction: column; gap: 10px; }
+  .sug-item {
+    border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; background: #fbfaf7;
+  }
+  .sug-item h4 { margin: 0 0 4px; font-size: 13.5px; }
+  .sug-item p { margin: 0 0 8px; font-size: 12.5px; color: var(--muted); }
+
+  .btn-bar {
+    display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 12px;
+    border-top: 1px dashed var(--line);
+  }
+  .btn {
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+    border-radius: 7px; padding: 6px 11px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  }
+  .btn:hover:not(:disabled) { background: var(--surface-2); }
+  .btn.primary { background: var(--upper); color: #fff; border-color: var(--upper); }
+  .btn.primary:hover:not(:disabled) { background: #194563; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .status-msg { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+
+  .table-wrap { width: 100%; overflow-x: auto; }
+  table.scan { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.scan th, table.scan td {
+    padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap;
+  }
+  table.scan th:first-child, table.scan td:first-child { text-align: left; }
+  table.scan th:last-child, table.scan td:last-child { text-align: left; }
+  table.scan th { font-size: 12px; color: var(--muted); background: var(--surface-2); }
+  table.scan tr.click-row { cursor: pointer; }
+  table.scan tr.click-row:hover { background: #f2f6fa; }
+  table.scan tr.near-row { background: var(--upper-bg); font-weight: 600; }
+  .badge {
+    display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap;
+  }
+  .badge.safe { background: var(--safe-bg); color: var(--safe); }
+  .badge.warn { background: var(--warn-bg); color: var(--warn); }
+  .badge.danger { background: var(--danger-bg); color: var(--danger); }
+
+  .boundary-list { margin: 6px 0 0 18px; padding: 0; font-size: 13px; color: var(--muted); line-height: 1.65; }
+  .boundary-list li { margin-bottom: 4px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+
+  @media (max-width: 880px) {
+    .sandbox-grid, .lower-grid { grid-template-columns: 1fr; }
+    .grip-cards { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 520px) {
+    .wrap { padding: 14px 12px 36px; }
+    .top h1 { font-size: 21px; }
+    .card { padding: 13px; }
+    .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .kpi-mini:last-child { grid-column: 1 / -1; }
+    .kpi-mini .kv { font-size: 15.5px; }
+    table.scan { font-size: 11.5px; }
+    table.scan th, table.scan td { padding: 6px 4px; }
+    .badge { font-size: 10.5px; padding: 2px 5px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>楼梯上下面那头</h1>
+      <p class="sub">两人或多人沿楼梯搬抬重物时，输入尺寸、重心、踏步与抓法，实时算出下位多扛了几公斤、什么时候会向后翻，以及怎么换抓法或配人拉平。</p>
+    </div>
+    <span class="pill-note">默认参数为虚构工程示例 · 仅作静力参考</span>
+  </header>
+
+  <div class="preset-row" id="presetRow" aria-label="快捷虚构示例">
+    <span class="preset-lbl">试看场景：</span>
+  </div>
+
+  <div class="error-banner" id="errorBanner" role="alert">
+    <strong>输入有误或当前抓法无法平衡，请调整：</strong>
+    <ul id="errorList"></ul>
+  </div>
+
+  <!-- Top Split: Left Cross-Section Sandbox, Right Parameter Form -->
+  <div class="sandbox-grid">
+    <section class="card" aria-label="楼梯剖面受力沙盘">
+      <div class="card-head">
+        <h2>楼梯剖面受力沙盘</h2>
+        <span class="hint" id="gripTag">两人都托底角</span>
+      </div>
+      <div class="verdict-bar" id="verdictBar">
+        <span id="verdictText">计算中…</span>
+        <span class="angle-chip" id="angleChip">—</span>
+      </div>
+      <div class="svg-frame">
+        <svg id="stairSvg" viewBox="0 0 600 300" role="img" aria-label="楼梯上搬抬重物的二维静力剖面图"></svg>
+      </div>
+      <div class="split-box">
+        <div class="split-labels">
+          <span class="lbl-l" id="lblLower">下位 —</span>
+          <span class="lbl-u" id="lblUpper">上位 —</span>
+        </div>
+        <div class="split-track">
+          <div class="split-seg-l" id="segLower" style="width:50%"></div>
+          <div class="split-seg-u" id="segUpper" style="width:50%"></div>
+        </div>
+      </div>
+      <div class="kpi-row">
+        <div class="kpi-mini">
+          <div class="kl">下位人均 / 多扛</div>
+          <div class="kv" id="kpiLower">—</div>
+          <div class="ks" id="kpiLowerSub"></div>
+        </div>
+        <div class="kpi-mini">
+          <div class="kl">上位人均 / 占比</div>
+          <div class="kv" id="kpiUpper">—</div>
+          <div class="ks" id="kpiUpperSub"></div>
+        </div>
+        <div class="kpi-mini">
+          <div class="kl">后翻临界坡角</div>
+          <div class="kv" id="kpiTip">—</div>
+          <div class="ks" id="kpiTipSub"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-label="物品与楼梯参数">
+      <div class="card-head">
+        <h2>物品与楼梯参数</h2>
+        <span class="hint">改动即重算，自动保存在本机</span>
+      </div>
+      <div class="form-grid">
+        <div class="field full">
+          <label for="inpGrip">抓法模式</label>
+          <select id="inpGrip">
+            <option value="both_bottom">两人都托底角（最常见但下位吃重）</option>
+            <option value="diagonal_balance">下托底角 + 上提顶角（对角抵消坡度）</option>
+            <option value="both_top">两人都提顶角（上位反而更重）</option>
+            <option value="custom">自定义上下抓点坐标</option>
+          </select>
+        </div>
+        <div class="custom-box" id="customBox">
+          <div class="field">
+            <label for="inpAU">下位抓点沿长 (%)</label>
+            <input id="inpAU" type="number" min="0" max="100" step="5">
+          </div>
+          <div class="field">
+            <label for="inpAV">下位抓点距底 (%)</label>
+            <input id="inpAV" type="number" min="0" max="100" step="5">
+          </div>
+          <div class="field">
+            <label for="inpBU">上位抓点沿长 (%)</label>
+            <input id="inpBU" type="number" min="0" max="100" step="5">
+          </div>
+          <div class="field">
+            <label for="inpBV">上位抓点距底 (%)</label>
+            <input id="inpBV" type="number" min="0" max="100" step="5">
+          </div>
+        </div>
+        <div class="field">
+          <label for="inpMass">物品总重 (kg)</label>
+          <input id="inpMass" type="number" min="1" max="5000" step="1">
+          <span class="uh">1–5,000 kg</span>
+        </div>
+        <div class="field">
+          <label for="inpSafe">单人舒适上限 (kg)</label>
+          <input id="inpSafe" type="number" min="5" max="200" step="1">
+          <span class="uh">超此值标红提示</span>
+        </div>
+        <div class="field">
+          <label for="inpLen">沿坡长度 L (cm)</label>
+          <input id="inpLen" type="number" min="20" max="600" step="5">
+        </div>
+        <div class="field">
+          <label for="inpHeight">垂直厚度 H (cm)</label>
+          <input id="inpHeight" type="number" min="10" max="300" step="5">
+        </div>
+        <div class="field">
+          <label for="inpCgU">重心沿长位置 (%)</label>
+          <input id="inpCgU" type="number" min="10" max="90" step="5">
+          <span class="uh">50%=居中，&lt;50%偏下</span>
+        </div>
+        <div class="field">
+          <label for="inpCgV">重心距底高度 (%)</label>
+          <input id="inpCgV" type="number" min="10" max="90" step="5">
+          <span class="uh">50%=居中，&gt;50%头重</span>
+        </div>
+        <div class="field">
+          <label for="inpRise">踏步高度 (cm)</label>
+          <input id="inpRise" type="number" min="0" max="40" step="0.5">
+          <span class="uh">0=平地，住宅常 16–18</span>
+        </div>
+        <div class="field">
+          <label for="inpRun">踏步深度 (cm)</label>
+          <input id="inpRun" type="number" min="15" max="60" step="1">
+          <span class="uh">住宅常 25–28 cm</span>
+        </div>
+        <div class="field">
+          <label for="inpLowerN">下位人数</label>
+          <input id="inpLowerN" type="number" min="1" max="10" step="1">
+        </div>
+        <div class="field">
+          <label for="inpUpperN">上位人数</label>
+          <input id="inpUpperN" type="number" min="1" max="10" step="1">
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Middle Strip: Side-by-Side Grip Mode Comparison Cards -->
+  <section class="card grip-strip" aria-label="不同抓法并排对照">
+    <div class="card-head">
+      <h2>换一种抓法差多少？（点卡片直接切换）</h2>
+      <span class="hint">同一件物品、同一坡度下的静力重分配</span>
+    </div>
+    <div class="grip-cards" id="gripCards"></div>
+  </section>
+
+  <!-- Lower Two Columns: Suggestions + Exports on left, Slope Scan on right -->
+  <div class="lower-grid">
+    <section class="card" aria-label="配平处方与导出">
+      <div class="card-head">
+        <h2>配平改法与导出</h2>
+        <span class="hint">点击「采用」直接改参数，可随时撤销</span>
+      </div>
+      <div class="undo-bar" id="undoBar">
+        <span id="undoText">已采用改法</span>
+        <button class="btn" id="btnUndo" type="button">撤销上次采用</button>
+      </div>
+      <div class="sug-list" id="sugList"></div>
+
+      <div class="btn-bar">
+        <button class="btn" id="btnReset" type="button">恢复默认</button>
+        <button class="btn" id="btnImportJson" type="button">导入 JSON</button>
+        <input id="fileImport" type="file" accept=".json,application/json" class="sr-only">
+        <button class="btn" id="btnCsv" type="button">导出 CSV</button>
+        <button class="btn" id="btnMd" type="button">导出 Markdown</button>
+        <button class="btn" id="btnJson" type="button">导出 JSON</button>
+        <button class="btn primary" id="btnPng" type="button">下载结果卡 PNG</button>
+      </div>
+      <div class="status-msg" id="statusMsg"></div>
+    </section>
+
+    <section class="card" aria-label="不同坡度对照表">
+      <div class="card-head">
+        <h2>0°–45° 坡度扫描表</h2>
+        <span class="hint">点任意一行把当前踏步调到该坡度</span>
+      </div>
+      <div class="table-wrap">
+        <table class="scan">
+          <thead>
+            <tr>
+              <th>坡度</th>
+              <th>下位总重</th>
+              <th>上位总重</th>
+              <th>下位占比</th>
+              <th>状态</th>
+            </tr>
+          </thead>
+          <tbody id="scanBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <section class="card" aria-label="计算口径与模型边界">
+    <div class="card-head"><h2>计算口径与边界声明</h2></div>
+    <ul class="boundary-list">
+      <li><strong>静力平衡公式</strong>：楼梯倾角 <code>θ = atan2(踏步高, 踏步深)</code>；局部坐标 <code>(u, v)</code> 投影到世界水平轴 <code>x = u·cosθ − v·sinθ</code>。在纯竖直托力假设下，由 <code>ΣFy = 0</code> 与 <code>ΣM = 0</code> 得 <code>m_下 = M·(x_上 − x_G) ÷ (x_上 − x_下)</code>、<code>m_上 = M·(x_G − x_下) ÷ (x_上 − x_下)</code>。</li>
+      <li><strong>对角抓法性质</strong>：当物体重心居中（50%/50%）且采用「下托底角 + 上提顶角」时，只要 <code>x_上 &gt; x_下</code>，重心水平投影始终位于两端点正中，两端恒为 50%/50% 对半分。</li>
+      <li><strong>不适用范围</strong>：本页默认数值与场景均为虚构工程示例；仅做二维刚体静力平衡计算，不覆盖起步/踩空冲击动载、两人沿坡向互推/拉的静不定轴向力、人体腰椎承重标准、鞋底防滑摩擦，也不校验楼梯转角或门洞通过尺寸。</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+/*__CORE_JS__*/
+</script>
+<script>
+/*__UI_JS__*/
+</script>
+</body>
+</html>
